@@ -1,23 +1,39 @@
-﻿from decimal import Decimal
+﻿from collections.abc import Iterator
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
-from database.repositories import operation_repository
+from database.session import get_db
 from main import app
+from models.orm_operation import Base
 
 
 @pytest.fixture
-def client() -> TestClient:
-    # Each test starts with an empty in-memory repository.
-    operation_repository._operations.clear()
-    operation_repository._next_id = 1
+def client() -> Iterator[TestClient]:
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=test_engine)
+    TestSessionLocal = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
 
-    with TestClient(app) as test_client:
+    def override_get_db() -> Iterator[Session]:
+        with TestSessionLocal() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    test_client = TestClient(app)
+
+    try:
         yield test_client
-
-    operation_repository._operations.clear()
-    operation_repository._next_id = 1
+    finally:
+        app.dependency_overrides.clear()
+        test_engine.dispose()
 
 
 def sample_operation() -> dict[str, str]:

@@ -1,12 +1,14 @@
-from datetime import date as DateType
+﻿from datetime import date as DateType
 from decimal import Decimal
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
 
 class OperationType(str, Enum):
     income = "income"
     expense = "expense"
+
 
 class OperationCreate(BaseModel):
     type: OperationType
@@ -14,6 +16,7 @@ class OperationCreate(BaseModel):
     category: str = Field(min_length=1, max_length=50)
     date: DateType
     description: str | None = Field(default=None, max_length=250)
+
 
 class OperationUpdate(BaseModel):
     type: OperationType | None = None
@@ -24,5 +27,8 @@ class OperationUpdate(BaseModel):
     date: DateType | None = None
     description: str | None = Field(default=None, max_length=250)
 
+
 class Operation(OperationCreate):
     id: int
+
+    model_config = ConfigDict(from_attributes=True)
